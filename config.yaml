@@ -1,0 +1,65 @@
+# Cấu hình AI Screen Helper cho macOS (Apple Silicon, macOS 14+).
+# Thứ tự ưu tiên Client-First:
+#   1. ~/Library/Application Support/AIScreenHelper/config.yaml (cao nhất — khi lưu từ hộp thoại Cấu hình kết nối AI)
+#   2. config.yaml nhúng trong AI Screen Helper.app/Contents/Resources/ (hoặc thư mục chạy source)
+#   3. central_cache/config_override.yaml (nguồn tập trung — tùy chọn)
+
+llm:
+  # Model chính (thông minh): đọc ảnh màn hình, phân tích lỗi, gọi tool chẩn đoán macOS, hỏi đáp sâu
+  base_url: "http://localhost:8000/v1"
+  api_key: ""
+  model: "qwen3.5-9b"
+  timeout_s: 90
+  temperature: 0.15
+  max_tokens: 1500
+  tools_mode: "auto"
+  max_tool_rounds: 4
+  verify_tls: true
+  extra_body: {}
+
+  # Model phụ (siêu nhanh): sinh gợi ý tin nhắn mẫu theo cửa sổ macOS (text-only, không gửi ảnh)
+  # Để trống sẽ tự kế thừa từ cấu hình model chính.
+  fast_model: ""
+  fast_base_url: ""
+  fast_api_key: ""
+  fast_timeout_s: 12
+  fast_temperature: 0.2
+  fast_max_tokens: 220
+  fast_extra_body: {}
+
+ui:
+  hotkey: "cmd+shift+space"   # Mặc định ⌘⇧Space trên macOS
+  bubble_size: 46
+  watch_errors: true
+  panel_width: 416
+  panel_height: 548
+  allow_local_settings: true
+  suggest_with_ai: "auto"     # auto | local
+
+capture:
+  max_image_side: 1600
+  full_image_side: 1280
+  send_full_screen: true
+  ax_timeout_s: 1.2
+  max_screen_text_chars: 3000
+
+grounding:
+  enabled: true
+  coord_mode: "auto"
+  show_seconds: 8
+
+it:
+  contact: "Bộ phận IT Helpdesk"
+  email: "helpdesk@anhkhuewatch.com.vn"
+
+update:
+  # Ví dụ: "http://192.168.10.65:7020/updates/mac/"
+  feed_url: ""
+  check_on_startup: true
+  check_interval_minutes: 30
+  auto_download: true
+
+central:
+  sources: []
+  refresh_minutes: 15
+  sync_on_startup: true

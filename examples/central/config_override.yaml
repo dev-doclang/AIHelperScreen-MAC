@@ -1,0 +1,19 @@
+# Đặt file này tại http://192.168.10.65:7020/central/config_override.yaml (hoặc SMB Share tập trung).
+llm:
+  base_url: "http://192.168.10.65:8000/v1"
+  api_key: "<api-key-rieng-cho-screenhelper>"
+  model: "qwen3.5-9b"
+  timeout_s: 90
+  tools_mode: "auto"
+
+ui:
+  hotkey: "cmd+shift+space"
+  watch_errors: true
+  allow_local_settings: false
+
+update:
+  feed_url: "http://192.168.10.65:7020/updates/mac/"
+
+it:
+  contact: "Bộ phận IT Helpdesk"
+  email: "helpdesk@anhkhuewatch.com.vn"

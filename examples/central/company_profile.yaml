@@ -1,0 +1,10 @@
+# File mẫu đặt tại thư mục cấu hình tập trung (tùy chọn — nạp sau triển khai)
+it_contact: "IT Helpdesk — Nội bộ 1234 — helpdesk@anhkhuewatch.com.vn"
+it_email: "helpdesk@anhkhuewatch.com.vn"
+vpn:
+  client: "FortiClient"
+  test_host: "intranet.company.local"
+print:
+  server: "ipp://printsrv01.company.local"
+office:
+  activation: "m365"   # m365 | volume_serializer
