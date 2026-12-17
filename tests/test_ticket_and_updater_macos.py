@@ -155,3 +155,56 @@ def test_macos_updater_stages_app_bundle_zip_and_rejects_windows_exe(tmp_path: P
     assert "sudo" not in script
 
     assert cleanup_applied_updates("0.2.0") == "0.2.0"
+
+
+def test_macos_updater_http_basic_auth_header(tmp_path: Path, monkeypatch):
+    import base64
+    import httpx
+
+    data_dir = tmp_path / "appdata_auth"
+    monkeypatch.setattr(updater, "user_data_dir", lambda: data_dir)
+
+    buf = tmp_path / "src.zip"
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("AI Screen Helper.app/Contents/MacOS/AIScreenHelper", "#!/bin/sh\necho ok\n")
+    zip_bytes = buf.read_bytes()
+    sha = hashlib.sha256(zip_bytes).hexdigest()
+
+    expected_hdr = "Basic " + base64.b64encode(b"akw:AKSG@2017").decode("ascii")
+    seen_auth: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        auth_val = request.headers.get("authorization", "")
+        seen_auth.append(auth_val)
+        if auth_val != expected_hdr:
+            return httpx.Response(401, text="Unauthorized")
+        if request.url.path.endswith("/version.json"):
+            return httpx.Response(
+                200,
+                json={"version": "0.2.5", "package": "AIScreenHelper-macOS-arm64.zip", "sha256": sha},
+            )
+        return httpx.Response(200, content=zip_bytes, headers={"content-length": str(len(zip_bytes))})
+
+    orig_client = updater.httpx.Client
+    monkeypatch.setattr(
+        updater.httpx,
+        "Client",
+        lambda *a, **kw: orig_client(*a, transport=httpx.MockTransport(handler), **kw),
+    )
+
+    cfg_no_auth = Config(raw=deep_merge(DEFAULTS, {"update": {"feed_url": "https://updatemac.doclang.io.vn/"}}))
+    info_bad, msg_bad = fetch_update_info(cfg_no_auth, cache_dir=tmp_path / "c1", current_version="0.1.0")
+    assert info_bad is None
+    assert "401" in msg_bad
+
+    cfg_auth = Config(
+        raw=deep_merge(
+            DEFAULTS,
+            {"update": {"feed_url": "https://updatemac.doclang.io.vn/", "username": "akw", "password": "AKSG@2017"}},
+        )
+    )
+    info_ok, _ = fetch_update_info(cfg_auth, cache_dir=tmp_path / "c2", current_version="0.1.0")
+    assert info_ok is not None and info_ok.version == "0.2.5"
+    staged = stage_update(info_ok, cfg_auth)
+    assert staged.ready is True
+    assert all(h == expected_hdr for h in seen_auth[1:])

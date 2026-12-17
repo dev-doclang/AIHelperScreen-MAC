@@ -175,13 +175,29 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest().lower()
 
 
-def _read_version_json_from_source(source: str, verify_tls: bool = True) -> tuple[dict[str, Any], str]:
+def _update_http_auth(cfg: Config | None) -> httpx.BasicAuth | None:
+    if cfg is None:
+        return None
+    user = str(cfg.get("update.username", "") or "").strip()
+    pw = str(cfg.get("update.password", "") or "")
+    if user and pw:
+        return httpx.BasicAuth(user, pw)
+    return None
+
+
+def _read_version_json_from_source(
+    source: str,
+    verify_tls: bool = True,
+    auth: httpx.Auth | None = None,
+) -> tuple[dict[str, Any], str]:
     src = source.strip()
     if _is_http_url(src):
         ver_url = src if src.lower().split("?")[0].endswith(".json") else urljoin(src.rstrip("/") + "/", "version.json")
         base = _parent_http_base(ver_url)
-        with httpx.Client(timeout=12.0, verify=verify_tls, follow_redirects=True) as cli:
+        with httpx.Client(timeout=12.0, verify=verify_tls, follow_redirects=True, auth=auth) as cli:
             r = cli.get(ver_url)
+            if r.status_code == 401:
+                raise PermissionError("Máy chủ cập nhật yêu cầu tài khoản/mật khẩu (HTTP 401)")
             r.raise_for_status()
             data = r.json()
         if not isinstance(data, dict):
@@ -204,6 +220,7 @@ def _download_package(
     out_file: Path,
     verify_tls: bool = True,
     on_progress: Callable[[int], None] | None = None,
+    auth: httpx.Auth | None = None,
 ) -> None:
     if _is_http_url(pkg_ref):
         url = pkg_ref
@@ -213,8 +230,10 @@ def _download_package(
         url = ""
 
     if url:
-        with httpx.Client(timeout=120.0, verify=verify_tls, follow_redirects=True) as cli:
+        with httpx.Client(timeout=120.0, verify=verify_tls, follow_redirects=True, auth=auth) as cli:
             with cli.stream("GET", url) as r:
+                if r.status_code == 401:
+                    raise PermissionError("Máy chủ cập nhật yêu cầu tài khoản/mật khẩu (HTTP 401)")
                 r.raise_for_status()
                 total = int(r.headers.get("content-length") or 0)
                 if total > MAX_UPDATE_BYTES:
@@ -293,6 +312,7 @@ def fetch_update_info(
     c = cfg or load_config()
     cache = cache_dir or central_cache_dir()
     verify_tls = bool(c.llm.get("verify_tls", True))
+    auth = _update_http_auth(c)
 
     candidates: list[str] = []
     feed = str(c.get("update.feed_url", "") or "").strip()
@@ -309,7 +329,7 @@ def fetch_update_info(
 
     for src in candidates:
         try:
-            raw_data, base_src = _read_version_json_from_source(src, verify_tls=verify_tls)
+            raw_data, base_src = _read_version_json_from_source(src, verify_tls=verify_tls, auth=auth)
             break
         except Exception as e:
             errors.append(f"{src}: {e}")
@@ -377,6 +397,7 @@ def stage_update(
 
     c = cfg or load_config()
     verify_tls = bool(c.llm.get("verify_tls", True))
+    auth = _update_http_auth(c)
     stage_root = _stage_dir_for(info.version)
     shutil.rmtree(stage_root, ignore_errors=True)
     stage_root.mkdir(parents=True, exist_ok=True)
@@ -391,6 +412,7 @@ def stage_update(
             dl_path,
             verify_tls=verify_tls,
             on_progress=on_progress,
+            auth=auth,
         )
         actual_sha = _sha256_file(dl_path)
         if info.sha256 and actual_sha != info.sha256:

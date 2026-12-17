@@ -8,7 +8,7 @@
 #   6. Xuất release/AIScreenHelper-macOS-arm64.zip, release/AIScreenHelper-Setup.dmg, release/version.json và release/install.sh
 #
 # Ví dụ chạy trên máy Mac của IT:
-#   bash scripts/build_mac.sh --version 0.1.0 --config ~/Library/Application\ Support/AIScreenHelper/config.yaml --lock-local-settings --update-url http://192.168.10.65:7020/updates/mac/
+#   bash scripts/build_mac.sh --version 0.1.0 --config ~/Library/Application\ Support/AIScreenHelper/config.yaml --lock-local-settings --update-url https://updatemac.doclang.io.vn/
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,6 +19,8 @@ CONFIG_PATH=""
 LOCK_SETTINGS=0
 OVERWRITE_CFG=0
 UPDATE_URL=""
+UPDATE_USER=""
+UPDATE_PASSWORD=""
 RELEASE_NOTES=""
 CERT_NAME="AIScreenHelper Internal"
 
@@ -29,6 +31,8 @@ while [[ $# -gt 0 ]]; do
         --lock-local-settings) LOCK_SETTINGS=1; shift ;;
         --overwrite-user-config) OVERWRITE_CFG=1; shift ;;
         --update-url) UPDATE_URL="$2"; shift 2 ;;
+        --update-user) UPDATE_USER="$2"; shift 2 ;;
+        --update-password) UPDATE_PASSWORD="$2"; shift 2 ;;
         --notes) RELEASE_NOTES="$2"; shift 2 ;;
         --cert) CERT_NAME="$2"; shift 2 ;;
         *) echo "Tham số không rõ: $1"; exit 1 ;;
@@ -74,6 +78,12 @@ if [[ "$LOCK_SETTINGS" -eq 1 ]]; then
 fi
 if [[ -n "$UPDATE_URL" ]]; then
     EMBED_ARGS+=(--update-url "$UPDATE_URL")
+fi
+if [[ -n "$UPDATE_USER" ]]; then
+    EMBED_ARGS+=(--update-user "$UPDATE_USER")
+fi
+if [[ -n "$UPDATE_PASSWORD" ]]; then
+    EMBED_ARGS+=(--update-password "$UPDATE_PASSWORD")
 fi
 .venv/bin/python scripts/embed_mac_config.py "${EMBED_ARGS[@]}"
 
@@ -173,7 +183,7 @@ cp "$ROOT/scripts/install_remote.sh" "$ROOT/release/install.sh"
 if [[ -n "$UPDATE_URL" ]]; then
     sed -i '' "s|__DEFAULT_FEED_URL__|${UPDATE_URL%/}|g" "$ROOT/release/install.sh"
 else
-    sed -i '' "s|__DEFAULT_FEED_URL__|http://192.168.10.65:7020/updates/mac|g" "$ROOT/release/install.sh"
+    sed -i '' "s|__DEFAULT_FEED_URL__|https://updatemac.doclang.io.vn|g" "$ROOT/release/install.sh"
 fi
 chmod +x "$ROOT/release/install.sh"
 

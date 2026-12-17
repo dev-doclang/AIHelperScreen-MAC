@@ -1,8 +1,8 @@
 # PROGRESS — AI Screen Helper for macOS (Apple Silicon)
 
-- **Cập nhật:** 2026-12-16 14:05 (ICT)
+- **Cập nhật:** 2026-12-17 10:00 (ICT)
 - **Nhánh Git:** `main`
-- **Trạng thái:** Hoàn thành mã nguồn, bộ đóng gói & bộ kiểm thử `v0.1.0` (**53/53 bài test `pytest` PASSED**) dành cho **macOS 14+ (Apple Silicon `arm64`)** tại `D:\AIHelperScreen-MAC` — sẵn sàng chuyển sang máy Mac Apple Silicon để chạy `scripts/build_mac.sh` tạo `.app` / `.dmg` / `.zip`
+- **Trạng thái:** Hoàn thành khóa mật khẩu HTTP Basic Auth trên `https://updatemac.doclang.io.vn/` (`htpasswd_mac`, user `akw`), hỗ trợ xác thực tải ngầm trong `updater.py` + `install_remote.sh` (**54/54 bài test `pytest` PASSED**); sẵn sàng build `.app`/`.dmg`/`.zip` trên máy Mac Apple Silicon
 
 ## Mục tiêu hiện tại
 Triển khai **AI Screen Helper cho macOS** (`arm64`, macOS 14 Sonoma / macOS 15 Sequoia / macOS 26+) tương đương toàn bộ 6 nhóm tính năng của bản Windows `v0.3.3`, hoạt động 100% bằng quyền user thường (không `sudo`), tối ưu cho `Qwen3.5-9B` (vLLM non-think), ký chứng chỉ nội bộ `"AIScreenHelper Internal"` và tự cập nhật từ `http://192.168.10.65:7020/updates/mac/`.
@@ -35,6 +35,16 @@ Triển khai **AI Screen Helper cho macOS** (`arm64`, macOS 14 Sonoma / macOS 15
   - `updater.py` tải gói `.zip` từ `/updates/mac/`, kiểm tra SHA-256, chặn zip-slip và gói `.exe` nhầm từ Windows, giải nén bằng `/usr/bin/ditto -x -k` bảo toàn symlink Frameworks + chữ ký `codesign`, gỡ `com.apple.quarantine` và hoán đổi `.app` nguyên tử không cần `sudo`.
   - Hoàn thiện `scripts/create_signing_cert.sh`, `scripts/build_mac.sh`, `scripts/embed_mac_config.py`, `scripts/install_remote.sh`, `assets/AppIcon.icns` (`147.5 KB`) và `.gitattributes` khóa dòng `LF` cho toàn bộ script shell.
   - **53/53 bài test `pytest` PASSED (`0.87s`)** + `main.py --self-test` đạt `ExitCode=0`.
+- **Hạ tầng phát hành & Auto-Update macOS trên `192.168.10.65` (`updatemac.doclang.io.vn`):**
+  - Thư mục trên server: `/home/thanh/Documents/Project/aiscreenhelper-update/public/updates-mac/` (tách biệt hoàn toàn với `public/updates/` của Windows).
+  - Nginx (`aiscreenhelper-update`, port `7020`): thêm `server_name updatemac.doclang.io.vn;` trỏ thẳng `root /srv/aiscreenhelper/updates-mac` (hỗ trợ `.json`/`.sh` không cache, `.zip`/`.dmg` giữ `Content-Length`, chặn file ẩn và chặn truy cập ngược sang `/updates/` Windows -> HTTP `404`). Trên LAN vẫn truy cập được `http://192.168.10.65:7020/updates/mac/`.
+  - Samba SMB Share: thêm `[aiscreenhelper-updates-mac]` trong `/etc/samba/smb.conf` (`valid users = thanh`, `read only = no`, `create mask = 0644`, giới hạn `hosts allow = 192.168.10. 100.103. 127.`).
+  - Shortcut trên Windows: tạo Network Location **`AIScreenHelper Updates Mac`** trong **This PC** (`%APPDATA%\Microsoft\Windows\Network Shortcuts\AIScreenHelper Updates Mac`) và shortcut **`AIScreenHelper Updates Mac.lnk`** trên Desktop trỏ tới `\\192.168.10.65\aiscreenhelper-updates-mac`. Đã kiểm chứng ghi SMB -> đọc HTTP LAN -> đọc vhost `Host: updatemac.doclang.io.vn` -> chặn Windows `/updates/version.json` (`404`).
+  - Đã cập nhật mặc định `https://updatemac.doclang.io.vn/` vào `config.yaml`, `examples/central/config_override.yaml`, `scripts/build_mac.sh`, `scripts/install_remote.sh`, `screenhelper/ui/settings_dialog.py` và `README.md`.
+- **Bảo vệ mật khẩu tải về trên `updatemac.doclang.io.vn` (HTTP Basic Auth):**
+  - Trên `192.168.10.65`: tạo `/home/thanh/Documents/Project/aiscreenhelper-update/htpasswd_mac` (băm `apr1`, tài khoản `akw`), gắn read-only vào container `aiscreenhelper-update` và bật `auth_basic` cho toàn bộ `updatemac.doclang.io.vn` (trừ `/healthz` và `/health`). Đã kiểm chứng thực tế qua cả LAN lẫn `https://updatemac.doclang.io.vn/`: không có auth / sai mật khẩu trả `401`, đúng auth trả `200 OK`.
+  - Trong `D:\AIHelperScreen-MAC`: bổ sung `update.username` / `update.password` (`config.py`, `updater.py`, `settings_dialog.py`, `embed_mac_config.py`, `build_mac.sh`) để app đã cài tự kiểm tra & tải cập nhật ngầm qua `httpx.BasicAuth`; cập nhật `scripts/install_remote.sh` đọc mật khẩu từ `/dev/tty`.
+  - **54/54 bài test `pytest` PASSED (`1.28s`)** (thêm test `test_macos_updater_http_basic_auth_header`).
 
 ## Còn lại / Backlog tiếp theo (Thực hiện trên máy Mac Apple Silicon)
 1. Đẩy hoặc chép thư mục `D:\AIHelperScreen-MAC` sang máy Mac Apple Silicon.
@@ -59,6 +69,8 @@ Triển khai **AI Screen Helper cho macOS** (`arm64`, macOS 14 Sonoma / macOS 15
 ## Quyết định gần đây
 | Thời điểm | Quyết định | Lý do |
 |---|---|---|
+| 2026-12-17 | Bật HTTP Basic Auth (`htpasswd_mac`, tài khoản `akw`) trên Nginx cho `updatemac.doclang.io.vn` + `update.username`/`password` trong `updater.py` | Chặn người ngoài tải gói cài `.zip`/`.dmg`/`install.sh` (tránh lộ `config.yaml` nhúng), vẫn cho phép trình duyệt/Terminal nhập mật khẩu để cài và cho app đã cài tự cập nhật ngầm |
+| 2026-12-16 | Dùng `server_name updatemac.doclang.io.vn` trên container `aiscreenhelper-update` (port `7020`) với thư mục riêng `public/updates-mac/` | Tái sử dụng container Nginx hiện có, không tốn thêm port mới, đồng thời cô lập hoàn toàn bản Mac khỏi `/updates/` của Windows khi đưa ra Internet qua Cloudflare Tunnel |
 | 2026-12-16 | Giải nén gói auto-update `.zip` bằng `/usr/bin/ditto -x -k` (sau khi quét path-traversal) và chặn gói `.exe` trong `updater.py` | Bảo toàn 100% symlink của `Qt*.framework` / `Python.framework` và chữ ký `codesign` bên trong `.app`, đồng thời tránh lỗi nếu trỏ nhầm feed Windows |
 | 2026-12-16 | Dùng Carbon `RegisterEventHotKey` làm kênh chính cho `⌘⇧Space` (fallback `NSEvent`) | Nuốt phím sạch không gây tiếng bíp trên app đang mở và hoạt động ngay cả trước khi người dùng kịp bật quyền Accessibility |
 | 2026-12-16 | Truyền nội dung email vào `osascript` Outlook qua biến môi trường (`system attribute`) thay vì nối chuỗi AppleScript | Chống tuyệt đối lỗi vỡ cú pháp hoặc AppleScript injection khi log lỗi có dấu nháy kép, ký tự xuống dòng |

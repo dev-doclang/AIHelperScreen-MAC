@@ -109,6 +109,8 @@ DEFAULTS: dict[str, Any] = {
     },
     "update": {
         "feed_url": "",
+        "username": "",
+        "password": "",
         "check_on_startup": True,
         "check_interval_minutes": 30,
         "auto_download": True,
@@ -294,6 +296,10 @@ def load_config(
         cfg.raw["llm"]["model"] = env["SCREENHELPER_MODEL"]
     if env.get("SCREENHELPER_UPDATE_URL"):
         cfg.raw["update"]["feed_url"] = env["SCREENHELPER_UPDATE_URL"]
+    if env.get("SCREENHELPER_UPDATE_USER"):
+        cfg.raw["update"]["username"] = env["SCREENHELPER_UPDATE_USER"]
+    if env.get("SCREENHELPER_UPDATE_PASSWORD"):
+        cfg.raw["update"]["password"] = env["SCREENHELPER_UPDATE_PASSWORD"]
 
     # Nếu nguồn tập trung dùng chung config_override.yaml của Windows có hotkey ctrl+alt+space, vẫn hỗ trợ hoặc chuẩn hóa
     cfg.raw["llm"]["base_url"] = str(cfg.raw["llm"]["base_url"]).rstrip("/")

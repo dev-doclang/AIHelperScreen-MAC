@@ -45,6 +45,8 @@ def embed_into_app(
     config_path: Path | None,
     lock_local_settings: bool,
     update_url: str = "",
+    update_user: str = "",
+    update_password: str = "",
 ) -> None:
     res_dir = app_bundle / "Contents" / "Resources"
     if not res_dir.is_dir():
@@ -60,6 +62,10 @@ def embed_into_app(
         merged["ui"]["allow_local_settings"] = False
     if update_url.strip():
         merged["update"]["feed_url"] = update_url.strip()
+    if update_user.strip():
+        merged["update"]["username"] = update_user.strip()
+    if update_password:
+        merged["update"]["password"] = update_password
 
     # Nếu file config nguồn từ máy Windows có hotkey ctrl+alt+space, tự giữ hoặc chuẩn hóa nếu trống
     if not str(merged.get("ui", {}).get("hotkey") or "").strip():
@@ -119,6 +125,8 @@ def main() -> int:
     p_emb.add_argument("--config", default="")
     p_emb.add_argument("--lock-local-settings", action="store_true")
     p_emb.add_argument("--update-url", default="")
+    p_emb.add_argument("--update-user", default="")
+    p_emb.add_argument("--update-password", default="")
 
     p_ver = sub.add_parser("version-json")
     p_ver.add_argument("--zip", required=True, help="Đường dẫn gói AIScreenHelper-macOS-arm64.zip")
@@ -136,6 +144,8 @@ def main() -> int:
             config_path=cfg_p,
             lock_local_settings=args.lock_local_settings,
             update_url=args.update_url,
+            update_user=args.update_user,
+            update_password=args.update_password,
         )
     elif args.cmd == "version-json":
         emit_version_json(

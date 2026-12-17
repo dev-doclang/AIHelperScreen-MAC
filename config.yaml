@@ -53,8 +53,8 @@ it:
   email: "helpdesk@anhkhuewatch.com.vn"
 
 update:
-  # Ví dụ: "http://192.168.10.65:7020/updates/mac/"
-  feed_url: ""
+  # URL cập nhật công khai qua Cloudflare Tunnel (hoặc nội bộ "http://192.168.10.65:7020/updates/mac/")
+  feed_url: "https://updatemac.doclang.io.vn/"
   check_on_startup: true
   check_interval_minutes: 30
   auto_download: true

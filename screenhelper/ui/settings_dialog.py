@@ -243,8 +243,24 @@ class SettingsDialog(QDialog):
         adv_lay.setSpacing(4)
         adv_lay.addWidget(QLabel("Địa chỉ kiểm tra cập nhật tự động cho macOS (chứa version.json + gói .zip)"))
         self.update_url_edit = QLineEdit(existing_feed)
-        self.update_url_edit.setPlaceholderText("http://192.168.10.65:7020/updates/mac/")
+        self.update_url_edit.setPlaceholderText("https://updatemac.doclang.io.vn/")
         adv_lay.addWidget(self.update_url_edit)
+
+        row_upd_auth = QHBoxLayout()
+        col_uu = QVBoxLayout()
+        col_uu.addWidget(QLabel("Tài khoản tải cập nhật (nếu có)"))
+        self.update_user_edit = QLineEdit(str(config.get("update.username", "") or ""))
+        self.update_user_edit.setPlaceholderText("vd: akw")
+        col_uu.addWidget(self.update_user_edit)
+        row_upd_auth.addLayout(col_uu, 1)
+
+        col_up = QVBoxLayout()
+        col_up.addWidget(QLabel("Mật khẩu tải cập nhật"))
+        self.update_pass_edit = QLineEdit(str(config.get("update.password", "") or ""))
+        self.update_pass_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        col_up.addWidget(self.update_pass_edit)
+        row_upd_auth.addLayout(col_up, 1)
+        adv_lay.addLayout(row_upd_auth)
 
         hint = QLabel("Nguồn tập trung (để trống nếu chỉ dùng cấu hình tại máy Mac này; cấu hình tại máy luôn được ưu tiên hơn):")
         hint.setObjectName("sectionHint")
@@ -358,7 +374,11 @@ class SettingsDialog(QDialog):
                 "email": self.it_email_edit.text().strip() or "helpdesk@anhkhuewatch.com.vn",
             },
             "central": {"sources": sources},
-            "update": {"feed_url": self.update_url_edit.text().strip()},
+            "update": {
+                "feed_url": self.update_url_edit.text().strip(),
+                "username": self.update_user_edit.text().strip(),
+                "password": self.update_pass_edit.text(),
+            },
         }
         out_path = user_data_dir() / "config.yaml"
         out_path.write_text(yaml.safe_dump(override, allow_unicode=True, sort_keys=False), encoding="utf-8")

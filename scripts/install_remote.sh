@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Cài đặt nhanh AI Screen Helper trên MacBook nhân viên bằng 1 lệnh Terminal (không cần Admin,
-# không bị Gatekeeper trên macOS 15+ chặn vì tải trực tiếp qua curl không gắn cờ quarantine):
+# Cài đặt nhanh AI Screen Helper trên MacBook nhân viên bằng 1 lệnh Terminal (có bảo vệ mật khẩu):
 #
-#   curl -fsSL http://192.168.10.65:7020/updates/mac/install.sh | bash
+#   curl -fsSL -u akw https://updatemac.doclang.io.vn/install.sh | bash
 set -euo pipefail
 
 FEED_URL="${SCREENHELPER_FEED_URL:-__DEFAULT_FEED_URL__}"
 if [[ "$FEED_URL" == "__DEFAULT_"* ]]; then
-    FEED_URL="http://192.168.10.65:7020/updates/mac"
+    FEED_URL="https://updatemac.doclang.io.vn"
 fi
 FEED_URL="${FEED_URL%/}"
 
@@ -16,11 +15,35 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
     exit 1
 fi
 
+DL_USER="${SCREENHELPER_DL_USER:-akw}"
+DL_PASS="${SCREENHELPER_DL_PASS:-}"
+CURL_AUTH=()
+
+# Nếu máy chủ yêu cầu xác thực và chưa truyền mật khẩu qua biến môi trường, hỏi trực tiếp từ /dev/tty
+if [[ -z "$DL_PASS" && "$FEED_URL" == https://* ]]; then
+    if [[ -r /dev/tty ]]; then
+        printf "Tài khoản tải [%s]: " "$DL_USER" >/dev/tty
+        read -r INPUT_USER </dev/tty || true
+        if [[ -n "${INPUT_USER:-}" ]]; then
+            DL_USER="$INPUT_USER"
+        fi
+        printf "Nhập mật khẩu tải AI Screen Helper: " >/dev/tty
+        stty -echo </dev/tty 2>/dev/null || true
+        read -r DL_PASS </dev/tty || true
+        stty echo </dev/tty 2>/dev/null || true
+        printf "\n" >/dev/tty
+    fi
+fi
+
+if [[ -n "$DL_USER" && -n "$DL_PASS" ]]; then
+    CURL_AUTH=(-u "${DL_USER}:${DL_PASS}")
+fi
+
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 echo "=== Đang tải thông tin phiên bản từ ${FEED_URL}/version.json ==="
-curl -fsSL "${FEED_URL}/version.json" -o "$TMP_DIR/version.json"
+curl -fsSL "${CURL_AUTH[@]}" "${FEED_URL}/version.json" -o "$TMP_DIR/version.json"
 
 PKG_NAME="$(/usr/bin/python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["package"])' "$TMP_DIR/version.json" 2>/dev/null || \
     sed -n 's/.*"package"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$TMP_DIR/version.json" | head -n 1)"
@@ -35,7 +58,7 @@ if [[ -z "$PKG_NAME" ]]; then
 fi
 
 echo "=== Đang tải gói AI Screen Helper v${VER} (${PKG_NAME}) ==="
-curl -fL --progress-bar "${FEED_URL}/${PKG_NAME}" -o "$TMP_DIR/pkg.zip"
+curl -fL --progress-bar "${CURL_AUTH[@]}" "${FEED_URL}/${PKG_NAME}" -o "$TMP_DIR/pkg.zip"
 
 if [[ -n "$EXPECTED_SHA" ]]; then
     ACTUAL_SHA="$(shasum -a 256 "$TMP_DIR/pkg.zip" | awk '{print tolower($1)}')"

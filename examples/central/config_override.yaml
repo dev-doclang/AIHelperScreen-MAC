@@ -12,7 +12,7 @@ ui:
   allow_local_settings: false
 
 update:
-  feed_url: "http://192.168.10.65:7020/updates/mac/"
+  feed_url: "https://updatemac.doclang.io.vn/"
 
 it:
   contact: "Bộ phận IT Helpdesk"
